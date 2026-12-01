@@ -1,5 +1,24 @@
 [
   {
+    "run_id": 1796041035,
+    "coros_id": "482121747106136867",
+    "coros_fit_imported": true,
+    "name": "跑步",
+    "distance": 2002.86,
+    "moving_time": "0:30:23",
+    "type": "Run",
+    "start_date": "2026-11-30T12:17:15Z",
+    "start_date_local": "2026-11-30T20:17:15",
+    "location_country": null,
+    "summary_polyline": null,
+    "average_heartrate": 131,
+    "average_speed": 1.099,
+    "elevation_gain": 300,
+    "source": "COROS",
+    "streak": 1,
+    "country_codes": []
+  },
+  {
     "run_id": 1794916562,
     "coros_id": "481820665599525063",
     "coros_fit_imported": true,
