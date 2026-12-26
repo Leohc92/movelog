@@ -5,7 +5,7 @@ import { WORKOUT_TYPES } from '../types'
 import { useLocale } from '../hooks/useLocale'
 import { useGitHubAuthContext } from '../hooks/useGitHubAuthContext'
 
-type Page = 'home' | 'tracks' | 'checkin'
+type Page = 'home' | 'tracks' | 'checkin' | 'summary'
 
 interface HeaderProps {
   filter: SportFilter
@@ -140,9 +140,10 @@ export function Header({ filter, setFilter, dark, toggleTheme, activities, page,
     return existingTypes.has(tab.value)
   })
 
-  const navItems: { label: string; page: Page }[] = [
+  const navItems: { label: string; page: Page; highlight?: boolean }[] = [
     { label: t('home'), page: 'home' },
     { label: t('tracks'), page: 'tracks' },
+    { label: t('annualSummary'), page: 'summary', highlight: true },
     { label: t('checkin'), page: 'checkin' },
   ]
 
@@ -161,7 +162,7 @@ export function Header({ filter, setFilter, dark, toggleTheme, activities, page,
           {tabs.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => { setFilter(tab.value); if (page === 'checkin') onNavigate('home') }}
+              onClick={() => { setFilter(tab.value); if (page === 'checkin' || page === 'summary') onNavigate('home') }}
               className={`shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
                 filter === tab.value && page === 'home'
                   ? 'bg-[var(--color-accent)] text-white'
@@ -180,12 +181,15 @@ export function Header({ filter, setFilter, dark, toggleTheme, activities, page,
             <span
               key={item.label}
               onClick={() => onNavigate(item.page)}
-              className={`text-sm cursor-pointer transition-colors ${
+              className={`text-sm cursor-pointer transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
                 item.page === page
                   ? 'text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >
+              {item.highlight && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+              )}
               {item.label}
             </span>
           ))}

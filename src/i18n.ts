@@ -46,6 +46,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     pageOf: '页 / 共',
     pages: '页',
     checkin: '打卡',
+    annualSummary: '年度总结',
   },
   en: {
     totalDistance: 'Total Distance',
@@ -92,5 +93,6 @@ export const messages: Record<Locale, Record<string, string>> = {
     pageOf: 'of',
     pages: '',
     checkin: 'Habits',
+    annualSummary: 'Year in Review',
   },
 }
