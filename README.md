@@ -11,17 +11,22 @@
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
+```
+
+将改动推送到 `Leohc92/movelog` 的 `master` 分支后，Cloudflare Workers Builds 会执行 `pnpm run build` 和 `npx wrangler deploy`，把 `dist/` 发布到 [Tracks · 行迹](https://tracks.roambrook.com/)。其他分支的预览构建已关闭。在 Cloudflare 的 Workers 和 Pages → tracks → 部署中可按提交核对构建结果。
+
+如需从本机手动发布，先在 `.env.local` 中配置下文的地图变量，再使用本机的 Wrangler 登录配置 `tracks`。
+
+```bash
 pnpm build
 npx wrangler@4 deploy --profile tracks
 ```
-
-生产站使用 Cloudflare Workers Static Assets。构建命令为 `pnpm build`，部署命令为 `npx wrangler@4 deploy`，仅发布 `dist/`。本机手动部署可使用上面的 Wrangler 配置文件名 `tracks`，其他环境可省略 `--profile tracks` 并使用自己的 Cloudflare 登录。
 
 ## COROS 数据
 
 首次数据通过已连接的 COROS 导入。连接器每天最多导出 50 个 FIT 文件；尚未取得 FIT 的活动只显示概要，不生成或猜测轨迹。更早活动的轨迹可通过完整同步补齐。
 
-配置每日自动同步：在仓库 Settings → Secrets and variables → Actions 中添加 Secrets `COROS_ACCOUNT`（登录邮箱）和 `COROS_PASSWORD`（登录密码），再设置 Variable `COROS_SYNC_ENABLED=true`。首次启用后可在 Actions → Run Data Sync 手动运行。此脚本使用 COROS 中国区接口，每天北京时间 08:00 同步并重新部署。
+在仓库 Settings → Secrets and variables → Actions 中添加 Secrets `COROS_ACCOUNT`（登录邮箱）和 `COROS_PASSWORD`（登录密码），再设置 Variable `COROS_SYNC_ENABLED=true`。启用后，GitHub Actions 每天北京时间 08:00 从 COROS 中国区同步，也可在 Actions → Run Data Sync 手动运行。只有活动数据发生变化时，工作流才会提交到 `master`，触发 Cloudflare 重新部署。
 
 这里只向仓库提交 `src/static/activities.json`，原始 FIT 和 SQLite 数据库均忽略。已选择公开运动地点、GPS 轨迹及心率；发布的 JSON 文件可以被所有人访问。账号密码只放在 GitHub Secrets。
 
