@@ -36,6 +36,7 @@ import {
   getActivityDisplayTitle,
   getSportCategory,
   getSupplementalLandmarks,
+  selectPosterTracks,
   type MomentBadgeKey,
   type PersonaKey,
   type SportCategory,
@@ -324,7 +325,7 @@ export function AnnualSummaryPage({
 
   const maxSlotCount = Math.max(1, ...summary.habits.timeSlots.map((s) => s.count))
   const totalHrTracked = summary.habits.hrZones.reduce((s, z) => s + z.count, 0)
-  const posterTracks = summary.footprints.tracks.slice(0, 6)
+  const posterTracks = selectPosterTracks(summary.footprints.tracks, summary.year, 6)
   const galleryTracks = summary.footprints.tracks.slice(0, 36)
 
   const tooltipBg = dark ? '#161b22' : '#ffffff'

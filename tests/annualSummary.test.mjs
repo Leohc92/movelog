@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import polyline from '@mapbox/polyline'
-import { computeAnnualSummary, getActivityDisplayTitle, getSupplementalLandmarks, parseMovingTimeSeconds, countryCodeToFlag } from '../src/utils/annualSummary.ts'
+import { computeAnnualSummary, getActivityDisplayTitle, getSupplementalLandmarks, parseMovingTimeSeconds, countryCodeToFlag, selectPosterTracks } from '../src/utils/annualSummary.ts'
 
 const LONG_POLY = 'kpm`EmuezU?A?C?C?C?E?EAE?G?E?G?G?E'
 
@@ -186,6 +186,11 @@ test('real 2026 activities produce valid summary invariants', () => {
   assert.ok(withSupp.landmarks.shuangzi.summits >= 26)
   assert.ok(withSupp.landmarks.shuangzi.runs >= 5)
   assert.equal(withSupp.landmarks.shuangzi.supplementalRuns, 2)
+
+  const posterTracks = selectPosterTracks(summary.footprints.tracks, 2026, 6)
+  assert.equal(posterTracks.length, 6)
+  assert.equal(posterTracks[5].run_id, 1775950098)
+  assert.ok(!posterTracks.some((t) => t.run_id === 1781771491))
 })
 
 test('getActivityDisplayTitle returns curated bilingual titles with clean fallbacks', () => {

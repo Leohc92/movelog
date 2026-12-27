@@ -174,6 +174,7 @@ const ACTIVITY_DISPLAY_TITLES: Record<number, { zh: string; en: string }> = {
   1794012002: { zh: '宜兴阳羡竹海 50K', en: 'Yixing Bamboo 50K' },
   1781771491: { zh: '五台山大朝台', en: 'Mt. Wutai Loop' },
   1775950098: { zh: '湖州半马', en: 'Huzhou Half' },
+  1785399175: { zh: '采尔马特徒步', en: 'Zermatt Hike' },
   1785561565: { zh: '日内瓦湖晨跑', en: 'Lake Geneva Run' },
   1793490386: { zh: '常州西太湖半马', en: 'Changzhou Half' },
 }
@@ -199,6 +200,34 @@ export function getActivityDisplayTitle(
   const loc = activity.location_country?.trim()
   if (loc && !GENERIC_ACTIVITY_LABELS.has(loc)) return loc
   return name || activity.type
+}
+
+const CURATED_POSTER_IDS_BY_YEAR: Record<number, number[]> = {
+  // Replace the GPS-gapped Wutai track with the clean, complete Huzhou Half loop
+  2026: [1784532066, 1767248649, 1773440254, 1774659608, 1794012002, 1775950098],
+}
+
+export function selectPosterTracks(tracks: Activity[], year: number, limit = 6): Activity[] {
+  const curatedIds = CURATED_POSTER_IDS_BY_YEAR[year]
+  if (!curatedIds || curatedIds.length === 0) return tracks.slice(0, limit)
+  const byId = new Map(tracks.map((t) => [t.run_id, t]))
+  const selected: Activity[] = []
+  const used = new Set<number>()
+  for (const id of curatedIds) {
+    const match = byId.get(id)
+    if (match && !used.has(id) && selected.length < limit) {
+      selected.push(match)
+      used.add(id)
+    }
+  }
+  for (const track of tracks) {
+    if (selected.length >= limit) break
+    if (!used.has(track.run_id)) {
+      selected.push(track)
+      used.add(track.run_id)
+    }
+  }
+  return selected
 }
 
 export interface AnnualLandmarks {
