@@ -13,7 +13,15 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-将改动推送到 `Leohc92/movelog` 的 `master` 分支后，Cloudflare Workers Builds 会执行 `pnpm run build` 和 `npx wrangler deploy`，把 `dist/` 发布到 [Tracks · 行迹](https://tracks.roambrook.com/)。其他分支的预览构建已关闭。在 Cloudflare 的 Workers 和 Pages → tracks → 部署中可按提交核对构建结果。
+将改动推送到 `Leohc92/movelog` 的 `master` 分支后，Cloudflare Workers Builds 会把 `dist/` 发布到 [Tracks · 行迹](https://tracks.roambrook.com/)。其他分支的预览构建已关闭。在 Cloudflare 的 Workers 和 Pages → tracks → 部署中可按提交核对构建结果。
+
+Cloudflare 生产构建使用以下配置。Python 数据同步由 GitHub Actions 执行，前端构建跳过根目录的 `requirements.txt`。
+
+| 设置 | 值 |
+| --- | --- |
+| 构建变量 | `SKIP_DEPENDENCY_INSTALL=true` |
+| 构建命令 | `pnpm install --frozen-lockfile && pnpm run build` |
+| 部署命令 | `npx wrangler deploy` |
 
 如需从本机手动发布，先在 `.env.local` 中配置下文的地图变量，再使用本机的 Wrangler 登录配置 `tracks`。
 
