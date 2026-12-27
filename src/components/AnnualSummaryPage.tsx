@@ -42,7 +42,7 @@ import {
 import { getCountryName } from '../utils/countryStats'
 import { renderTrackSVG } from '../utils/routeGeometry'
 import { ChinaMap } from './ChinaMap'
-import { BrandingBar } from './BrandingBar'
+import siteMetadata from '../static/site-metadata'
 
 interface AnnualSummaryPageProps {
   activities: Activity[]
@@ -296,14 +296,16 @@ export function AnnualSummaryPage({
       await new Promise((resolve) => requestAnimationFrame(resolve))
       const dataUrl = await toPng(posterRef.current, {
         pixelRatio: 2,
-        cacheBust: true,
         backgroundColor: posterDark ? '#0d1117' : '#ffffff',
       })
       const link = document.createElement('a')
       link.download = `movelog-${summary.year}-summary.png`
       link.href = dataUrl
+      document.body.appendChild(link)
       link.click()
-    } catch {
+      link.remove()
+    } catch (err) {
+      console.error('Poster export failed:', err)
       setExportError(zh ? '导出失败，请重试。' : 'Export failed, please try again.')
     } finally {
       setExporting(false)
@@ -1319,7 +1321,8 @@ export function AnnualSummaryPage({
                           className="w-2 h-2 rounded-full"
                           style={{ backgroundColor: SPORT_COLORS[item.category] }}
                         />
-                        {SPORT_LABELS[locale][item.category]} {item.distanceKm}km
+                        {SPORT_LABELS[locale][item.category]}{' '}
+                        {item.distanceKm > 0 ? `${item.distanceKm}km` : `${item.durationHours}h`}
                       </span>
                     ))}
                   </div>
@@ -1331,13 +1334,14 @@ export function AnnualSummaryPage({
                     {summary.footprints.countries.map((c) => (
                       <span
                         key={c.code}
-                        className="text-xs px-2 py-0.5 rounded-full border"
+                        className="inline-flex items-center gap-1 whitespace-nowrap leading-none text-xs px-2.5 py-1 rounded-full border"
                         style={{
                           borderColor: posterDark ? '#30363d' : '#d0d7de',
                           backgroundColor: posterDark ? '#161b22' : '#f6f8fa',
                         }}
                       >
-                        {c.flag} {getCountryName(c.code, locale)}
+                        <span>{c.flag}</span>
+                        <span>{getCountryName(c.code, locale)}</span>
                       </span>
                     ))}
                   </div>
@@ -1348,7 +1352,34 @@ export function AnnualSummaryPage({
                   className="pt-4 border-t flex items-center justify-between gap-2"
                   style={{ borderColor: posterDark ? '#30363d' : '#e5e7eb' }}
                 >
-                  <BrandingBar />
+                  <div className="flex items-center gap-2">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 32 32"
+                      fill="none"
+                      className="w-7 h-7 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <circle cx="16" cy="16" r="16" fill="#a855f7" />
+                      <circle cx="20" cy="7.5" r="2.2" fill="white" />
+                      <line x1="19" y1="9.5" x2="16" y2="16" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                      <line x1="18.5" y1="11.5" x2="22.5" y2="14" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+                      <line x1="17.5" y1="12.5" x2="13.5" y2="11" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+                      <line x1="16" y1="16" x2="19.5" y2="21" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                      <line x1="19.5" y1="21" x2="22.5" y2="23.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+                      <line x1="16" y1="16" x2="13" y2="21" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                      <line x1="13" y1="21" x2="10" y2="19" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+                      <line x1="6" y1="14" x2="10" y2="14" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
+                      <line x1="5" y1="17" x2="9" y2="17" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
+                      <line x1="6.5" y1="20" x2="10" y2="20" stroke="white" strokeWidth="1.5" strokeLinecap="round" opacity="0.25" />
+                    </svg>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-semibold">{siteMetadata.siteTitle}</span>
+                      <span className="text-[10px]" style={{ color: posterDark ? '#8b949e' : '#656d76' }}>
+                        {siteMetadata.siteUrl}
+                      </span>
+                    </div>
+                  </div>
                   <span className="text-[11px]" style={{ color: posterDark ? '#8b949e' : '#656d76' }}>
                     {zh ? '记录每一次出发。' : 'Every departure counts.'}
                   </span>
