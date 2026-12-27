@@ -1,6 +1,6 @@
 {
-  "name": "movelog",
-  "description": "动迹 · MoveLog — 记录每一次出发。",
+  "name": "tracks",
+  "description": "Tracks · 行迹 — 记录每一次出发。",
   "version": "3.1.0",
   "author": "Hank Zhao<hxzhenu@gmail.com>",
   "license": "MIT",

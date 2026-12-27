@@ -43,11 +43,3 @@ jobs:
             git commit -m 'data: sync COROS activities'
             git push
           fi
-
-  publish_github_pages:
-    needs: sync
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/gh-pages.yml

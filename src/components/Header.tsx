@@ -152,8 +152,8 @@ export function Header({ filter, setFilter, dark, toggleTheme, activities, page,
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         {/* Logo */}
         <div className="flex items-center gap-2">
-          <span className="text-xl font-bold text-[var(--color-text)]">
-            MOVE<span className="text-[var(--color-run)]">.</span>LOG
+          <span className="text-xl font-bold tracking-tight whitespace-nowrap text-[var(--color-text)]">
+            Tracks <span className="text-[var(--color-run)]">·</span> 行迹
           </span>
         </div>
 

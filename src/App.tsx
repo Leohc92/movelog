@@ -18,6 +18,7 @@ import { ChinaMap } from './components/ChinaMap'
 import { CheckinPage } from './components/CheckinPage'
 import { AnnualSummaryPage } from './components/AnnualSummaryPage'
 import rawActivities from './static/activities.json'
+import siteMetadata from './static/site-metadata'
 
 const activities = rawActivities as Activity[]
 
@@ -123,7 +124,7 @@ export default function App() {
 
       <footer className="text-center py-6 text-sm text-[var(--color-muted)] border-t border-[var(--color-border)]">
           <div className="flex items-center justify-center gap-3">
-            <span>&copy; {new Date().getFullYear()} 动迹 · MoveLog.</span>
+            <span>&copy; {new Date().getFullYear()} {siteMetadata.siteTitle}</span>
             <a
               href="https://github.com/Leohc92/movelog"
               target="_blank"

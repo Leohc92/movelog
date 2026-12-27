@@ -1,8 +1,8 @@
-# 动迹 · MoveLog
+# Tracks · 行迹
 
 记录每一次出发。个人跑步、骑行、徒步和健身档案。
 
-- 网站：https://leohc92.github.io/movelog/
+- 网站：https://tracks.roambrook.com/
 - 仓库：https://github.com/Leohc92/movelog
 - 本地目录：`~/Workspace/movelog`
 
@@ -11,10 +11,11 @@
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
-PATH_PREFIX=/movelog pnpm build
+pnpm build
+npx wrangler@4 deploy --profile tracks
 ```
 
-推送 `master` 后由 GitHub Actions 部署。仓库 Settings → Pages 的 Source 应设为 GitHub Actions。
+生产站使用 Cloudflare Workers Static Assets。构建命令为 `pnpm build`，部署命令为 `npx wrangler@4 deploy`，仅发布 `dist/`。本机手动部署可使用上面的 Wrangler 配置文件名 `tracks`，其他环境可省略 `--profile tracks` 并使用自己的 Cloudflare 登录。
 
 ## COROS 数据
 
@@ -24,7 +25,7 @@ PATH_PREFIX=/movelog pnpm build
 
 这里只向仓库提交 `src/static/activities.json`，原始 FIT 和 SQLite 数据库均忽略。已选择公开运动地点、GPS 轨迹及心率；发布的 JSON 文件可以被所有人访问。账号密码只放在 GitHub Secrets。
 
-轨迹墙的 SVG 缩略图无需地图服务。交互底图需配置你自己的 Mapbox public token：本地 `.env.local` 中设置 `VITE_MAPBOX_TOKEN`；GitHub Actions 使用同名 Repository Variable。未配置时不显示底图。
+轨迹墙的 SVG 缩略图无需地图服务。交互底图需配置你自己的 Mapbox public token：本地 `.env.local` 中设置 `VITE_MAPBOX_TOKEN`；Cloudflare Workers 的构建变量使用同名配置。未配置时不显示底图。
 
 `config.yml` 可调整语言、主题和运动目标；现有目标是模板默认值，按个人计划修改。
 
@@ -166,7 +167,7 @@ goals:
 
 ## 部署
 
-项目通过 GitHub Actions 自动部署至 GitHub Pages，推送到 `master` 分支后自动触发构建，详见 `.github/workflows/gh-pages.yml`。
+生产分支为 `master`，Cloudflare 的 Git 构建使用根目录 `wrangler.jsonc` 绑定 `tracks.roambrook.com`。GitHub Actions 继续同步 COROS 数据。旧地址 https://leohc92.github.io/movelog/ 仅保留跳转页，由 `.github/workflows/gh-pages.yml` 发布。
 
 
 ## 项目结构

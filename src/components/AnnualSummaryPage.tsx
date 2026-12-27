@@ -308,7 +308,7 @@ export function AnnualSummaryPage({
         backgroundColor: posterDark ? '#0d1117' : '#ffffff',
       })
       const link = document.createElement('a')
-      link.download = `movelog-${summary.year}-summary.png`
+      link.download = `tracks-${summary.year}-summary.png`
       link.href = dataUrl
       document.body.appendChild(link)
       link.click()
@@ -424,7 +424,7 @@ export function AnnualSummaryPage({
             <div className="relative z-10 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium tracking-wider uppercase px-3 py-1 rounded-full bg-[var(--color-accent)]/12 text-[var(--color-accent)] mb-5">
                 <Sparkles className="w-3.5 h-3.5" />
-                {zh ? `动迹 · ${summary.year} 年度报告` : `MoveLog · ${summary.year} Year in Review`}
+                {zh ? `行迹 · ${summary.year} 年度报告` : `Tracks · ${summary.year} Year in Review`}
               </div>
 
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-3">
@@ -1310,7 +1310,7 @@ export function AnnualSummaryPage({
                 <div className="flex items-start justify-between gap-4 pb-6 border-b" style={{ borderColor: posterDark ? '#30363d' : '#e5e7eb' }}>
                   <div>
                     <p className="text-xs font-bold tracking-[0.22em] uppercase" style={{ color: '#a855f7' }}>
-                      MOVE.LOG · {summary.year}
+                      {siteMetadata.siteTitle} · {summary.year}
                     </p>
                     <h3 className="text-3xl font-black tracking-tight mt-1">
                       {zh ? `${summary.year} 年度运动志` : `${summary.year} Year in Review`}
