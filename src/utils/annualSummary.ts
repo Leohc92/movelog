@@ -1,3 +1,4 @@
+import polyline from '@mapbox/polyline'
 import type { Activity } from '../types.ts'
 import { WORKOUT_TYPES } from '../types.ts'
 import { getCountryCodes, getVisitedCountries } from './countryStats.ts'
@@ -126,6 +127,85 @@ export interface AnnualFootprints {
   heroTrack: Activity | null
 }
 
+export interface SanlinLandmarkStat {
+  runs: number
+  laps: number
+  exactLaps: number
+  distanceKm: number
+  samplePolyline: string | null
+}
+
+export interface ShuangziLandmarkStat {
+  runs: number
+  summits: number
+  distanceKm: number
+  elevationGainM: number
+  samplePolyline: string | null
+  supplementalRuns: number
+}
+
+export interface SupplementalLandmarks {
+  shuangzi?: {
+    runs: number
+    summits: number
+    distanceKm: number
+    elevationGainM: number
+  }
+}
+
+const SHUANGZI_SUPPLEMENTAL_BY_YEAR: Record<
+  number,
+  { runs: number; summits: number; distanceKm: number; elevationGainM: number }
+> = {
+  // Non-COROS Strava sessions verified via GPX (2026-02-01: +11, 2026-05-10: +1) without adding tracks to activities.json
+  2026: { runs: 2, summits: 12, distanceKm: 33.3, elevationGainM: 750 },
+}
+
+export function getSupplementalLandmarks(year: number): SupplementalLandmarks | undefined {
+  const shuangzi = SHUANGZI_SUPPLEMENTAL_BY_YEAR[year]
+  return shuangzi ? { shuangzi } : undefined
+}
+
+const ACTIVITY_DISPLAY_TITLES: Record<number, { zh: string; en: string }> = {
+  1784532066: { zh: 'TMB 环勃朗峰', en: 'Tour du Mont Blanc' },
+  1767248649: { zh: '香港凤凰径全径', en: 'Lantau Trail' },
+  1773440254: { zh: '越野东海 50K', en: 'Donghai Trail 50K' },
+  1774659608: { zh: '徽州古城越野 50K', en: 'Huizhou Trail 50K' },
+  1794012002: { zh: '宜兴阳羡竹海 50K', en: 'Yixing Bamboo 50K' },
+  1781771491: { zh: '五台山大朝台', en: 'Mt. Wutai Loop' },
+  1775950098: { zh: '湖州半马', en: 'Huzhou Half' },
+  1785561565: { zh: '日内瓦湖晨跑', en: 'Lake Geneva Run' },
+  1793490386: { zh: '常州西太湖半马', en: 'Changzhou Half' },
+}
+
+const GENERIC_ACTIVITY_LABELS = new Set([
+  '徒步',
+  '跑步',
+  '户外跑步',
+  '越野跑',
+  '骑行',
+  '室内跑步',
+  'None',
+])
+
+export function getActivityDisplayTitle(
+  activity: Pick<Activity, 'run_id' | 'name' | 'location_country' | 'type'>,
+  locale: 'zh' | 'en',
+): string {
+  const mapped = ACTIVITY_DISPLAY_TITLES[activity.run_id]
+  if (mapped) return mapped[locale]
+  const name = activity.name?.trim()
+  if (name && !GENERIC_ACTIVITY_LABELS.has(name)) return name
+  const loc = activity.location_country?.trim()
+  if (loc && !GENERIC_ACTIVITY_LABELS.has(loc)) return loc
+  return name || activity.type
+}
+
+export interface AnnualLandmarks {
+  sanlin: SanlinLandmarkStat
+  shuangzi: ShuangziLandmarkStat
+}
+
 export interface AnnualSummary {
   year: number
   hasData: boolean
@@ -142,10 +222,163 @@ export interface AnnualSummary {
     topMoments: HighlightMoment[]
   }
   footprints: AnnualFootprints
+  landmarks: AnnualLandmarks
 }
 
 const EVEREST_HEIGHT_M = 8848.86
 const SPORT_ORDER: SportCategory[] = ['Run', 'Hike', 'Ride', 'Swim', 'Gym']
+
+const SANLIN_BOUNDS = {
+  minLat: 31.182,
+  maxLat: 31.185,
+  minLng: 121.5015,
+  maxLng: 121.504,
+}
+const SHUANGZI_EAST_PEAK = {
+  lat: 31.17925,
+  lng: 121.47625,
+  enterRadiusM: 35,
+  exitRadiusM: 100,
+}
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6_371_000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLng = ((lng2 - lng1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+
+function countPointVisits(
+  pts: [number, number][],
+  targetLat: number,
+  targetLng: number,
+  enterR: number,
+  exitR: number,
+): number {
+  let inside = false
+  let count = 0
+  for (let i = 0; i < pts.length; i++) {
+    const d = haversineMeters(pts[i][0], pts[i][1], targetLat, targetLng)
+    if (!inside && d <= enterR) {
+      inside = true
+      count += 1
+    } else if (inside && d >= exitR) {
+      inside = false
+    }
+  }
+  return count
+}
+
+function computeLandmarks(
+  yearActivities: Activity[],
+  supplemental?: SupplementalLandmarks,
+): AnnualLandmarks {
+  let sanlinRuns = 0
+  let sanlinRawLaps = 0
+  let sanlinDistMeters = 0
+  let sanlinSamplePoly: string | null = null
+  let sanlinMaxDist = -1
+
+  let shuangziRuns = 0
+  let shuangziSummits = 0
+  let shuangziDistMeters = 0
+  let shuangziElev = 0
+  let shuangziSamplePoly: string | null = null
+  let shuangziMaxDist = -1
+
+  for (const act of yearActivities) {
+    if (!act.summary_polyline || act.summary_polyline.length <= 20) continue
+    const codes = getCountryCodes(act)
+    if (codes.length > 0 && !codes.includes('CN')) continue
+    const province = extractChinaProvince(act.location_country)
+    if (province !== null && province !== '上海市') continue
+
+    let pts: [number, number][]
+    try {
+      pts = polyline.decode(act.summary_polyline)
+    } catch {
+      continue
+    }
+    if (pts.length < 10) continue
+
+    const distM = Number.isFinite(act.distance) ? act.distance : 0
+
+    // Sanlin Sports Center field loop detection
+    const inBox = pts.filter(
+      ([lat, lng]) =>
+        lat >= SANLIN_BOUNDS.minLat &&
+        lat <= SANLIN_BOUNDS.maxLat &&
+        lng >= SANLIN_BOUNDS.minLng &&
+        lng <= SANLIN_BOUNDS.maxLng,
+    )
+    if (inBox.length >= 10 && inBox.length / pts.length > 0.5) {
+      const cLat = inBox.reduce((s, p) => s + p[0], 0) / inBox.length
+      const cLng = inBox.reduce((s, p) => s + p[1], 0) / inBox.length
+      const cosLat = Math.cos((cLat * Math.PI) / 180)
+      let totalAngle = 0
+      for (let i = 1; i < inBox.length; i++) {
+        const a1 = Math.atan2(inBox[i - 1][0] - cLat, (inBox[i - 1][1] - cLng) * cosLat)
+        const a2 = Math.atan2(inBox[i][0] - cLat, (inBox[i][1] - cLng) * cosLat)
+        let da = a2 - a1
+        while (da > Math.PI) da -= 2 * Math.PI
+        while (da < -Math.PI) da += 2 * Math.PI
+        totalAngle += da
+      }
+      const laps = Math.abs(totalAngle) / (2 * Math.PI)
+      if (laps > 0) {
+        sanlinRuns += 1
+        sanlinRawLaps += laps
+        sanlinDistMeters += distM
+        if (distM > sanlinMaxDist) {
+          sanlinMaxDist = distM
+          sanlinSamplePoly = act.summary_polyline
+        }
+      }
+    }
+
+    // Shuangzi Hill 48m East Peak summit detection (hysteresis)
+    const visits = countPointVisits(
+      pts,
+      SHUANGZI_EAST_PEAK.lat,
+      SHUANGZI_EAST_PEAK.lng,
+      SHUANGZI_EAST_PEAK.enterRadiusM,
+      SHUANGZI_EAST_PEAK.exitRadiusM,
+    )
+    if (visits > 0) {
+      shuangziRuns += 1
+      shuangziSummits += visits
+      shuangziDistMeters += distM
+      if (act.elevation_gain && Number.isFinite(act.elevation_gain)) {
+        shuangziElev += act.elevation_gain
+      }
+      if (distM > shuangziMaxDist) {
+        shuangziMaxDist = distM
+        shuangziSamplePoly = act.summary_polyline
+      }
+    }
+  }
+
+  return {
+    sanlin: {
+      runs: sanlinRuns,
+      laps: Math.round(sanlinRawLaps),
+      exactLaps: round1(sanlinRawLaps),
+      distanceKm: round1(sanlinDistMeters / 1000),
+      samplePolyline: sanlinSamplePoly,
+    },
+    shuangzi: {
+      runs: shuangziRuns + (supplemental?.shuangzi?.runs ?? 0),
+      summits: shuangziSummits + (supplemental?.shuangzi?.summits ?? 0),
+      distanceKm: round1(shuangziDistMeters / 1000 + (supplemental?.shuangzi?.distanceKm ?? 0)),
+      elevationGainM: Math.round(shuangziElev + (supplemental?.shuangzi?.elevationGainM ?? 0)),
+      samplePolyline: shuangziSamplePoly,
+      supplementalRuns: supplemental?.shuangzi?.runs ?? 0,
+    },
+  }
+}
 
 const FULL_PROVINCE_PATTERNS = [
   '北京市', '天津市', '上海市', '重庆市',
@@ -341,6 +574,7 @@ export function computeAnnualSummary(
   allActivities: Activity[],
   year: number,
   yearlyGoalKm?: number,
+  supplementalLandmarks?: SupplementalLandmarks,
 ): AnnualSummary {
   const yearActivities = allActivities
     .filter((a) => getLocalYear(a.start_date_local) === year)
@@ -648,5 +882,6 @@ export function computeAnnualSummary(
       tracks,
       heroTrack,
     },
+    landmarks: computeLandmarks(yearActivities, supplementalLandmarks),
   }
 }

@@ -96,6 +96,7 @@ def sync(account, password, output=OUTPUT):
     print(f"Retrieved {len(activities)} COROS activities", flush=True)
     previous = json.loads(output.read_text()) if output.exists() else []
     previous_by_id = {str(a["coros_id"]): a for a in previous if "coros_id" in a}
+    non_coros = [a for a in previous if "coros_id" not in a]
 
     with tempfile.TemporaryDirectory(prefix="movelog-coros-") as folder:
 
@@ -134,7 +135,7 @@ def sync(account, password, output=OUTPUT):
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             exported = list(pool.map(import_activity, activities))
-    exported = [enrich_activity(activity) for activity in exported]
+    exported = [enrich_activity(activity) for activity in exported + non_coros]
     exported.sort(key=lambda a: a["start_date"], reverse=True)
     temporary = output.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(exported, ensure_ascii=False, indent=2) + "\n")

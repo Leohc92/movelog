@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { computeAnnualSummary, parseMovingTimeSeconds, countryCodeToFlag } from '../src/utils/annualSummary.ts'
+import polyline from '@mapbox/polyline'
+import { computeAnnualSummary, getActivityDisplayTitle, getSupplementalLandmarks, parseMovingTimeSeconds, countryCodeToFlag } from '../src/utils/annualSummary.ts'
 
 const LONG_POLY = 'kpm`EmuezU?A?C?C?C?E?EAE?G?E?G?G?E'
 
@@ -102,6 +103,69 @@ test('topMoments deduplicates an epic activity that wins both distance and eleva
   assert.equal(summary.highlights.topMoments[0].activity.run_id, 10)
 })
 
+test('landmarks count Sanlin laps and Shuangzi Hill summits accurately', () => {
+  // Build 2 full circles around Sanlin Sports Center field centroid (31.1835, 121.5026)
+  const loopPts = []
+  for (let i = 0; i <= 48; i++) {
+    const theta = (i / 24) * 2 * Math.PI
+    loopPts.push([31.1835 + 0.0007 * Math.sin(theta), 121.5026 + 0.0007 * Math.cos(theta)])
+  }
+  const sanlinPoly = polyline.encode(loopPts)
+
+  // Build a passing-through line with <50% points inside Sanlin box (should be ignored)
+  const passPts = []
+  for (let i = 0; i < 40; i++) {
+    passPts.push([31.1835 + (i - 20) * 0.0005, 121.5026])
+  }
+  const passPoly = polyline.encode(passPts)
+
+  // Build a Shuangzi track visiting East Peak (31.17925, 121.47625) twice, with summit jitter
+  const hillPts = [
+    [31.17925, 121.47625], // visit 1
+    [31.17930, 121.47628], // still inside 35m (must not double count)
+    [31.17924, 121.47620], // still inside 35m
+    [31.18060, 121.47625], // >150m away (exits hysteresis)
+    [31.18070, 121.47630],
+    [31.18080, 121.47635],
+    [31.18090, 121.47640],
+    [31.18050, 121.47625],
+    [31.17926, 121.47624], // visit 2
+    [31.18060, 121.47625],
+  ]
+  const hillPoly = polyline.encode(hillPts)
+
+  const summary = computeAnnualSummary(
+    [
+      makeActivity({
+        run_id: 101,
+        location_country: '上海市',
+        distance: 1100,
+        summary_polyline: sanlinPoly,
+      }),
+      makeActivity({
+        run_id: 102,
+        location_country: '上海市',
+        distance: 3000,
+        summary_polyline: passPoly,
+      }),
+      makeActivity({
+        run_id: 103,
+        location_country: '上海市',
+        distance: 5600,
+        elevation_gain: 154,
+        summary_polyline: hillPoly,
+      }),
+    ],
+    2026,
+  )
+
+  assert.equal(summary.landmarks.sanlin.runs, 1)
+  assert.equal(summary.landmarks.sanlin.laps, 2)
+  assert.equal(summary.landmarks.shuangzi.runs, 1)
+  assert.equal(summary.landmarks.shuangzi.summits, 2)
+  assert.equal(summary.landmarks.shuangzi.elevationGainM, 154)
+})
+
 test('real 2026 activities produce valid summary invariants', () => {
   const raw = JSON.parse(readFileSync(new URL('../src/static/activities.json', import.meta.url), 'utf8'))
   const summary = computeAnnualSummary(raw, 2026, 2500)
@@ -113,4 +177,40 @@ test('real 2026 activities produce valid summary invariants', () => {
   assert.ok(summary.highlights.topMoments.length > 0)
   const momentIds = summary.highlights.topMoments.map((m) => m.activity.run_id)
   assert.equal(new Set(momentIds).size, momentIds.length)
+  assert.ok(summary.landmarks.sanlin.laps >= 120)
+  assert.ok(summary.landmarks.sanlin.runs >= 11)
+  assert.ok(summary.landmarks.shuangzi.summits >= 14)
+  assert.ok(summary.landmarks.shuangzi.runs >= 3)
+
+  const withSupp = computeAnnualSummary(raw, 2026, 2500, getSupplementalLandmarks(2026))
+  assert.ok(withSupp.landmarks.shuangzi.summits >= 26)
+  assert.ok(withSupp.landmarks.shuangzi.runs >= 5)
+  assert.equal(withSupp.landmarks.shuangzi.supplementalRuns, 2)
+})
+
+test('getActivityDisplayTitle returns curated bilingual titles with clean fallbacks', () => {
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 1784532066, name: '徒步', location_country: '徒步', type: 'Hike' }, 'zh'),
+    'TMB 环勃朗峰',
+  )
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 1781771491, name: '徒步', location_country: '忻州市 徒步', type: 'Hike' }, 'zh'),
+    '五台山大朝台',
+  )
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 1784532066, name: '徒步', location_country: '徒步', type: 'Hike' }, 'en'),
+    'Tour du Mont Blanc',
+  )
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 999, name: '巴塞罗那晨跑', location_country: '巴塞罗那, 西班牙', type: 'Run' }, 'zh'),
+    '巴塞罗那晨跑',
+  )
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 998, name: '徒步', location_country: '上海市 徒步', type: 'Hike' }, 'zh'),
+    '上海市 徒步',
+  )
+  assert.equal(
+    getActivityDisplayTitle({ run_id: 997, name: '跑步', location_country: null, type: 'Run' }, 'zh'),
+    '跑步',
+  )
 })

@@ -33,7 +33,9 @@ import { getAvailableYears } from '../hooks/useActivities'
 import { DEFAULT_GOAL } from '../config'
 import {
   computeAnnualSummary,
+  getActivityDisplayTitle,
   getSportCategory,
+  getSupplementalLandmarks,
   type MomentBadgeKey,
   type PersonaKey,
   type SportCategory,
@@ -251,7 +253,13 @@ export function AnnualSummaryPage({
 
   const yearlyGoalKm = DEFAULT_GOAL.unit === 'distance' ? DEFAULT_GOAL.yearly : undefined
   const summary = useMemo(
-    () => computeAnnualSummary(activities, selectedYear, yearlyGoalKm),
+    () =>
+      computeAnnualSummary(
+        activities,
+        selectedYear,
+        yearlyGoalKm,
+        getSupplementalLandmarks(selectedYear),
+      ),
     [activities, selectedYear, yearlyGoalKm],
   )
 
@@ -952,7 +960,7 @@ export function AnnualSummaryPage({
                             {BADGE_LABELS[locale][moment.badge]}
                           </span>
                           <h3 className="text-base font-bold text-[var(--color-text)] truncate group-hover:text-[var(--color-accent)] transition-colors">
-                            {moment.activity.name || SPORT_LABELS[locale][cat]}
+                            {getActivityDisplayTitle(moment.activity, locale)}
                           </h3>
                           <p className="text-xs text-[var(--color-muted)] mt-0.5 flex items-center gap-1.5 flex-wrap">
                             <span>{formatShortDate(moment.activity.start_date_local, locale)}</span>
@@ -1055,6 +1063,103 @@ export function AnnualSummaryPage({
                 </div>
               )}
 
+              {/* Shanghai Signature Landmarks */}
+              {(summary.landmarks.sanlin.laps > 0 || summary.landmarks.shuangzi.summits > 0) && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[var(--color-accent)]" />
+                    <h3 className="text-sm font-semibold text-[var(--color-text)]">
+                      {zh ? '专属地标彩蛋 · 上海主场' : 'Signature Landmarks · Shanghai'}
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {summary.landmarks.sanlin.laps > 0 && (() => {
+                      const { sanlin } = summary.landmarks
+                      const pts = sanlin.samplePolyline ? renderTrackSVG(sanlin.samplePolyline, 76) : ''
+                      const avgPerLap = sanlin.exactLaps > 0 ? Math.round((sanlin.distanceKm * 1000) / sanlin.exactLaps) : 550
+                      return (
+                        <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-2xl p-5 flex items-center justify-between gap-4 hover:border-orange-500/40 transition-colors">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/12 text-orange-500 mb-2">
+                              <Route className="w-3 h-3" />
+                              {zh ? '三林体育中心运动场' : 'Sanlin Sports Center Field'}
+                            </span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-4xl font-black font-mono tracking-tight text-[var(--color-text)]">
+                                {sanlin.laps}
+                              </span>
+                              <span className="text-sm font-semibold text-[var(--color-muted)]">
+                                {zh ? '圈' : 'laps'}
+                              </span>
+                              <span className="text-xs font-mono text-[var(--color-muted)]">
+                                ({sanlin.exactLaps})
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--color-muted)] mt-1.5 font-mono">
+                              {zh
+                                ? `${sanlin.runs} 次出发 · ${sanlin.distanceKm} km · 约 ${avgPerLap}m/圈`
+                                : `${sanlin.runs} runs · ${sanlin.distanceKm} km · ~${avgPerLap}m/lap`}
+                            </p>
+                          </div>
+                          {pts && (
+                            <svg width={68} height={68} viewBox="0 0 76 76" className="shrink-0 opacity-90">
+                              <polyline
+                                points={pts}
+                                fill="none"
+                                stroke="#f97316"
+                                strokeWidth="2.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                      )
+                    })()}
+
+                    {summary.landmarks.shuangzi.summits > 0 && (() => {
+                      const { shuangzi } = summary.landmarks
+                      const pts = shuangzi.samplePolyline ? renderTrackSVG(shuangzi.samplePolyline, 76) : ''
+                      return (
+                        <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-2xl p-5 flex items-center justify-between gap-4 hover:border-emerald-500/40 transition-colors">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-500 mb-2">
+                              <Mountain className="w-3 h-3" />
+                              {zh ? '世博文化公园 · 双子山' : 'Twin Hills · Expo Park'}
+                            </span>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-4xl font-black font-mono tracking-tight text-[var(--color-text)]">
+                                {shuangzi.summits}
+                              </span>
+                              <span className="text-sm font-semibold text-[var(--color-muted)]">
+                                {zh ? '次登顶' : 'summits'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--color-muted)] mt-1.5 font-mono">
+                              {zh
+                                ? `48m 东主峰 · ${shuangzi.runs} 场${shuangzi.supplementalRuns > 0 ? `（含 Strava ${shuangzi.supplementalRuns} 场）` : ''} · ${shuangzi.distanceKm} km · +${shuangzi.elevationGainM.toLocaleString()}m`
+                                : `48m East Peak · ${shuangzi.runs} sessions${shuangzi.supplementalRuns > 0 ? ` (incl. ${shuangzi.supplementalRuns} Strava)` : ''} · ${shuangzi.distanceKm} km · +${shuangzi.elevationGainM.toLocaleString()}m`}
+                            </p>
+                          </div>
+                          {pts && (
+                            <svg width={68} height={68} viewBox="0 0 76 76" className="shrink-0 opacity-90">
+                              <polyline
+                                points={pts}
+                                fill="none"
+                                stroke="#22c55e"
+                                strokeWidth="2.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                      )
+                    })()}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 items-start">
                 <div className="space-y-4">
                   <ChinaMap activities={summary.activities} filter="all" />
@@ -1110,7 +1215,7 @@ export function AnnualSummaryPage({
                             key={act.run_id}
                             type="button"
                             onClick={() => onSelectActivity(act)}
-                            title={`${act.name} · ${(act.distance / 1000).toFixed(1)} km`}
+                            title={`${getActivityDisplayTitle(act, locale)} · ${(act.distance / 1000).toFixed(1)} km`}
                             className="aspect-square rounded-xl bg-[var(--color-bg)] border border-[var(--color-border)] hover:border-[var(--color-accent)]/60 flex items-center justify-center p-1.5 transition-all group"
                           >
                             <svg viewBox="0 0 64 64" className="w-full h-full opacity-80 group-hover:opacity-100">
@@ -1273,13 +1378,13 @@ export function AnnualSummaryPage({
                       return (
                         <div
                           key={act.run_id}
-                          className="rounded-xl p-2 flex flex-col items-center justify-center border"
+                          className="rounded-xl px-2 py-2.5 flex flex-col items-center justify-center border text-center min-w-0"
                           style={{
                             backgroundColor: posterDark ? '#161b22' : '#f6f8fa',
                             borderColor: posterDark ? '#30363d' : '#e5e7eb',
                           }}
                         >
-                          <svg viewBox="0 0 96 96" className="w-16 h-16">
+                          <svg viewBox="0 0 96 96" className="w-14 h-14 shrink-0">
                             <polyline
                               points={pts}
                               fill="none"
@@ -1289,7 +1394,13 @@ export function AnnualSummaryPage({
                               strokeLinejoin="round"
                             />
                           </svg>
-                          <span className="text-[10px] font-mono opacity-75 mt-1">
+                          <span className="text-[11px] font-semibold leading-tight mt-1.5 w-full truncate">
+                            {getActivityDisplayTitle(act, locale)}
+                          </span>
+                          <span
+                            className="text-[10px] font-mono mt-0.5 whitespace-nowrap"
+                            style={{ color: posterDark ? '#8b949e' : '#656d76' }}
+                          >
                             {(act.distance / 1000).toFixed(1)} km
                           </span>
                         </div>
@@ -1327,6 +1438,75 @@ export function AnnualSummaryPage({
                     ))}
                   </div>
                 </div>
+
+                {/* Shanghai Signature Landmarks strip */}
+                {(summary.landmarks.sanlin.laps > 0 || summary.landmarks.shuangzi.summits > 0) && (
+                  <div className="grid grid-cols-2 gap-2.5 pb-5">
+                    {summary.landmarks.sanlin.laps > 0 && (
+                      <div
+                        className="rounded-xl px-3.5 py-2.5 border"
+                        style={{
+                          backgroundColor: posterDark ? '#161b22' : '#f6f8fa',
+                          borderColor: posterDark ? '#30363d' : '#e5e7eb',
+                        }}
+                      >
+                        <p
+                          className="text-[10px] font-medium whitespace-nowrap"
+                          style={{ color: posterDark ? '#8b949e' : '#656d76' }}
+                        >
+                          {zh ? '三林体育中心运动场' : 'Sanlin Sports Field'}
+                        </p>
+                        <p className="text-lg font-black font-mono mt-0.5 leading-tight whitespace-nowrap" style={{ color: '#f97316' }}>
+                          {summary.landmarks.sanlin.laps}
+                          <span
+                            className="text-[11px] font-semibold ml-1"
+                            style={{ color: posterDark ? '#e6edf3' : '#1f2328' }}
+                          >
+                            {zh ? '圈' : 'laps'}
+                          </span>
+                        </p>
+                        <p
+                          className="text-[10px] font-mono mt-0.5 whitespace-nowrap"
+                          style={{ color: posterDark ? '#8b949e' : '#656d76' }}
+                        >
+                          {summary.landmarks.sanlin.runs}
+                          {zh ? '次' : '×'} · {summary.landmarks.sanlin.distanceKm}km
+                        </p>
+                      </div>
+                    )}
+                    {summary.landmarks.shuangzi.summits > 0 && (
+                      <div
+                        className="rounded-xl px-3.5 py-2.5 border"
+                        style={{
+                          backgroundColor: posterDark ? '#161b22' : '#f6f8fa',
+                          borderColor: posterDark ? '#30363d' : '#e5e7eb',
+                        }}
+                      >
+                        <p
+                          className="text-[10px] font-medium whitespace-nowrap"
+                          style={{ color: posterDark ? '#8b949e' : '#656d76' }}
+                        >
+                          {zh ? '双子山登顶' : 'Twin Hills Summits'}
+                        </p>
+                        <p className="text-lg font-black font-mono mt-0.5 leading-tight whitespace-nowrap" style={{ color: '#22c55e' }}>
+                          {summary.landmarks.shuangzi.summits}
+                          <span
+                            className="text-[11px] font-semibold ml-1"
+                            style={{ color: posterDark ? '#e6edf3' : '#1f2328' }}
+                          >
+                            {zh ? '次' : '×'}
+                          </span>
+                        </p>
+                        <p
+                          className="text-[10px] font-mono mt-0.5 whitespace-nowrap"
+                          style={{ color: posterDark ? '#8b949e' : '#656d76' }}
+                        >
+                          {zh ? '48m主峰' : '48m peak'} · +{summary.landmarks.shuangzi.elevationGainM.toLocaleString()}m
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Countries row */}
                 {summary.footprints.countries.length > 0 && (

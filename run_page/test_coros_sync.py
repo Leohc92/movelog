@@ -122,6 +122,34 @@ class CorosSyncTests(unittest.TestCase):
             json.loads(self.output.read_text()), [dict(old, country_codes=[])]
         )
 
+    def test_preserves_non_coros_activities(self):
+        coros_item = {
+            "coros_id": "coros-1",
+            "coros_fit_imported": True,
+            "start_date": "2026-03-01T00:00:00Z",
+            "source": "COROS",
+        }
+        strava_item = {
+            "run_id": 17447105593,
+            "start_date": "2026-02-19T06:09:51Z",
+            "source": "Strava",
+            "location_country": "巴塞罗那, 西班牙",
+        }
+        self.output.write_text(json.dumps([coros_item, strava_item]))
+        responses = [
+            {"data": {"accessToken": "test-token"}},
+            {"data": {"dataList": [{"labelId": "coros-1", "sportType": 100}]}},
+            {"data": {"dataList": []}},
+        ]
+        with patch.object(coros_sync, "request_json", side_effect=responses):
+            coros_sync.sync("test", "test", self.output)
+        result = json.loads(self.output.read_text())
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["coros_id"], "coros-1")
+        self.assertEqual(result[1]["run_id"], 17447105593)
+        self.assertEqual(result[1]["source"], "Strava")
+        self.assertEqual(result[1]["country_codes"], ["ES"])
+
 
 if __name__ == "__main__":
     unittest.main()
